@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOC Toolkit — Security Operations Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #060a0f;
+    --surface: #0c1219;
+    --surface2: #111a24;
+    --border: #1a2d3d;
+    --accent: #00d4ff;
+    --accent2: #ff4444;
+    --accent3: #00ff88;
+    --warn: #ffaa00;
+    --text: #c8d8e8;
+    --text-dim: #5a7a8a;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Rajdhani', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(0,212,255,0.04) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(0,255,136,0.03) 0%, transparent 50%);
+  }
+
+  /* Scanline effect */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 16px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .logo span { color: var(--accent2); }
+
+  .status-bar {
+    display: flex;
+    gap: 24px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .status-item { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; }
+  .dot.green { background: var(--accent3); box-shadow: 0 0 6px var(--accent3); animation: pulse 2s infinite; }
+  .dot.red { background: var(--accent2); }
+  .dot.blue { background: var(--accent); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* Layout */
+  .container { max-width: 1400px; margin: 0 auto; padding: 28px; }
+
+  /* Tab nav */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0;
+  }
+
+  .tab-btn {
+    padding: 10px 22px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--text-dim);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: -1px;
+  }
+
+  .tab-btn:hover { color: var(--accent); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.3;
+  }
+
+  .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  /* Stats grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 2px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 36px;
+    font-weight: bold;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .stat-card.blue .stat-value { color: var(--accent); }
+  .stat-card.green .stat-value { color: var(--accent3); }
+  .stat-card.red .stat-value { color: var(--accent2); }
+  .stat-card.warn .stat-value { color: var(--warn); }
+
+  /* Form elements */
+  .form-group { margin-bottom: 16px; }
+
+  label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    font-family: var(--mono);
+    font-size: 13px;
+    border-radius: 2px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px rgba(0,212,255,0.15);
+  }
+
+  textarea { resize: vertical; min-height: 100px; }
+
+  select option { background: var(--surface2); }
+
+  .btn {
+    padding: 10px 24px;
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+  }
+
+  .btn:hover {
+    background: rgba(0,212,255,0.1);
+    box-shadow: 0 0 12px rgba(0,212,255,0.2);
+  }
+
+  .btn-danger {
+    border-color: var(--accent2);
+    color: var(--accent2);
+  }
+
+  .btn-danger:hover { background: rgba(255,68,68,0.1); }
+
+  .btn-success {
+    border-color: var(--accent3);
+    color: var(--accent3);
+  }
+
+  /* Results area */
+  .results-area {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 20px;
+    margin-top: 20px;
+    min-height: 200px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .results-area .placeholder {
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: 60px;
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+
+  /* Severity badges */
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 2px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    font-weight: bold;
+  }
+
+  .badge-critical { background: rgba(255,68,68,0.15); color: #ff4444; border: 1px solid rgba(255,68,68,0.3); }
+  .badge-high { background: rgba(255,170,0,0.15); color: #ffaa00; border: 1px solid rgba(255,170,0,0.3); }
+  .badge-medium { background: rgba(255,220,0,0.1); color: #ffdc00; border: 1px solid rgba(255,220,0,0.2); }
+  .badge-low { background: rgba(0,255,136,0.1); color: #00ff88; border: 1px solid rgba(0,255,136,0.2); }
+
+  /* Table */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table th {
+    text-align: left;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(26,45,61,0.5);
+    vertical-align: top;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text);
+  }
+  .data-table tr:hover td { background: rgba(0,212,255,0.03); }
+
+  /* Playbook accordion */
+  .playbook-card {
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+
+  .playbook-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--surface);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .playbook-header:hover { background: var(--surface2); }
+
+  .playbook-title {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 1px;
+  }
+
+  .playbook-body {
+    display: none;
+    padding: 20px;
+    background: var(--surface2);
+  }
+
+  .playbook-body.open { display: block; }
+
+  .phase {
+    margin-bottom: 20px;
+  }
+
+  .phase-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .phase-steps { list-style: none; }
+  .phase-steps li {
+    padding: 6px 0;
+    font-size: 13px;
+    color: var(--text);
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .phase-steps li::before {
+    content: '▸';
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .checkbox-item input[type="checkbox"] {
+    width: auto;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Grid layout */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+  /* Tab panels */
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Loading */
+  .loading {
+    display: none;
+    text-align: center;
+    padding: 30px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    letter-spacing: 3px;
+    animation: blink 1s infinite;
+  }
+
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  /* Risk score bar */
+  .risk-bar-wrap {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    height: 8px;
+    margin: 10px 0;
+    overflow: hidden;
+  }
+
+  .risk-bar {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.8s ease;
+  }
+
+  .scrollable { max-height: 400px; overflow-y: auto; }
+  .scrollable::-webkit-scrollbar { width: 4px; }
+  .scrollable::-webkit-scrollbar-track { background: var(--surface); }
+  .scrollable::-webkit-scrollbar-thumb { background: var(--border); }
+
+  @media (max-width: 900px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .two-col, .three-col { grid-template-columns: 1fr; }
+    .status-bar { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div class="topbar">
+  <div class="logo">SOC<span>/</span>TOOLKIT <span style="color:var(--text-dim);font-size:11px">v1.0</span></div>
+  <div class="status-bar">
+    <div class="status-item"><div class="dot green"></div> SYSTEM ONLINE</div>
+    <div class="status-item"><div class="dot blue"></div> DEMO MODE</div>
+    <div class="status-item"><div class="dot red"></div> 4 MODULES</div>
+    <div class="status-item" id="clock" style="font-size:11px;color:var(--text-dim)"></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-value">4</div>
+      <div class="stat-label">Modules Active</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-value">6</div>
+      <div class="stat-label">Threat Patterns</div>
+    </div>
+    <div class="stat-card warn">
+      <div class="stat-value">4</div>
+      <div class="stat-label">IR Playbooks</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-value" id="threat-count">0</div>
+      <div class="stat-label">Threats Detected</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('logs', this)">📄 Log Analyzer</button>
+    <button class="tab-btn" onclick="switchTab('threat', this)">🛡 Threat Intel</button>
+    <button class="tab-btn" onclick="switchTab('email', this)">📧 Email Analyzer</button>
+    <button class="tab-btn" onclick="switchTab('pcap', this)">📡 PCAP Analyzer</button>
+    <button class="tab-btn" onclick="switchTab('incident', this)">🚨 Incident Response</button>
+    <button class="tab-btn" onclick="switchTab('settings', this)" id="settings-tab-btn">⚙ Settings</button>
+  </div>
+
+  <!-- LOG ANALYZER -->
+  <div id="tab-logs" class="tab-panel active">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">// Log Input</div>
+        <div class="form-group">
+          <label>Log Type</label>
+          <select id="log-type">
+            <option value="apache">Apache Access Log</option>
+            <option value="auth">Auth / SSH Log</option>
+            <option value="syslog">Syslog</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Paste Log Content (leave empty for demo)</label>
+          <textarea id="log-content" placeholder="Paste log lines here...&#10;Or leave empty to use demo logs."></textarea>
+        </div>
+        <button class="btn" onclick="analyzeLogs()">▶ ANALYZE LOGS</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">// Analysis Results</div>
+        <div class="loading" id="log-loading">ANALYZING...</div>
+        <div id="log-results">
+          <div class="placeholder" style="color:var(--text-dim);text-align:center;margin-top:60px;font-family:var(--mono);font-size:12px;letter-spacing:2px;">
+            [ RUN ANALYSIS TO SEE RESULTS ]
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- THREAT INTEL -->
+  <div id="tab-threat" class="tab-panel">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">// IOC Lookup</div>
+        <div class="form-group">
+          <label>IP Address</label>
+          <input type="text" id="ti-ip" placeholder="e.g. 45.33.32.156">
+        </div>
+        <div class="form-group">
+          <label>URL / Domain</label>
+          <input type="text" id="ti-url" placeholder="e.g. http://malicious-site.xyz/payload.exe">
+        </div>
+        <div class="form-group">
+          <label>File Hash (MD5 / SHA256)</label>
+          <input type="text" id="ti-hash" placeholder="e.g. 44d88612fea8a8f36de82e1278abb02f">
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn" onclick="analyzeThreat()">▶ RUN LOOKUP</button>
+          <button class="btn" style="border-color:var(--text-dim);color:var(--text-dim)" onclick="loadDemoThreat()">LOAD DEMO</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">// Threat Report</div>
+        <div class="loading" id="threat-loading">QUERYING THREAT FEEDS...</div>
+        <div id="threat-results">
+          <div class="placeholder" style="color:var(--text-dim);text-align:center;margin-top:60px;font-family:var(--mono);font-size:12px;letter-spacing:2px;">
+            [ ENTER IOC TO INVESTIGATE ]
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EMAIL ANALYZER -->
+  <div id="tab-email" class="tab-panel">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">// Email Headers</div>
+        <div class="form-group">
+          <label>Paste Raw Email Headers</label>
+          <textarea id="email-headers" style="min-height:140px" placeholder="Paste email headers here...&#10;Or leave empty for demo."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Email Body (optional)</label>
+          <textarea id="email-body" style="min-height:80px" placeholder="Paste email body/HTML here..."></textarea>
+        </div>
+        <button class="btn" onclick="analyzeEmail()">▶ ANALYZE EMAIL</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">// Phishing Analysis</div>
+        <div class="loading" id="email-loading">ANALYZING...</div>
+        <div id="email-results">
+          <div class="placeholder" style="color:var(--text-dim);text-align:center;margin-top:60px;font-family:var(--mono);font-size:12px;letter-spacing:2px;">
+            [ PASTE EMAIL HEADERS TO ANALYZE ]
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PCAP ANALYZER -->
+  <div id="tab-pcap" class="tab-panel">
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">// PCAP File Upload</div>
+        <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px">
+          Upload a <code style="color:var(--accent)">.pcap</code> or <code style="color:var(--accent)">.pcapng</code> file for deep packet inspection.
+          No API keys needed — 100% local analysis.
+        </p>
+        <div class="form-group">
+          <label>Select PCAP File</label>
+          <input type="file" id="pcap-file" accept=".pcap,.pcapng" style="padding:8px;cursor:pointer">
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn" onclick="analyzePcap()">▶ ANALYZE PCAP</button>
+          <button class="btn" style="border-color:var(--text-dim);color:var(--text-dim)" onclick="loadDemoPcap()">DEMO MODE</button>
+        </div>
+        <div style="margin-top:20px;padding:14px;background:var(--surface2);border:1px solid var(--border);border-radius:2px;font-family:var(--mono);font-size:11px;line-height:2;color:var(--text-dim)">
+          <div style="color:var(--accent);margin-bottom:6px">// DETECTS:</div>
+          <div>🔴 Port Scans &nbsp;|&nbsp; 🔴 C2 Beaconing &nbsp;|&nbsp; 🔴 Backdoor Ports</div>
+          <div>🟡 Brute Force &nbsp;|&nbsp; 🟡 Data Exfiltration &nbsp;|&nbsp; 🟡 Cleartext Creds</div>
+          <div>🟡 DNS Tunneling &nbsp;|&nbsp; 🟢 ICMP Flood/Sweep</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">// Analysis Results</div>
+        <div class="loading" id="pcap-loading">PARSING PACKETS...</div>
+        <div id="pcap-results">
+          <div style="color:var(--text-dim);text-align:center;margin-top:60px;font-family:var(--mono);font-size:12px;letter-spacing:2px">
+            [ UPLOAD PCAP FILE TO ANALYZE ]
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full-width alerts section -->
+    <div id="pcap-alerts-section" style="display:none;margin-top:20px">
+      <div class="card">
+        <div class="card-title">// Threat Alerts</div>
+        <div id="pcap-alerts"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INCIDENT RESPONSE -->
+  <div id="tab-incident" class="tab-panel">
+    <div class="card" style="margin-bottom:20px">
+      <div class="card-title">// IR Playbooks</div>
+      <p style="font-size:13px;color:var(--text-dim);margin-bottom:16px">Select an incident type to view the full response playbook with phase-by-phase guidance and IOC collection checklist.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" onclick="loadPlaybook('phishing')">🎣 Phishing</button>
+        <button class="btn btn-danger" onclick="loadPlaybook('malware')">☠ Malware</button>
+        <button class="btn" style="border-color:var(--warn);color:var(--warn)" onclick="loadPlaybook('brute-force')">🔐 Brute Force</button>
+        <button class="btn btn-danger" onclick="loadPlaybook('data-breach')">💀 Data Breach</button>
+      </div>
+    </div>
+    <div class="loading" id="incident-loading">LOADING PLAYBOOK...</div>
+    <div id="incident-results"></div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="tab-settings" class="tab-panel">
+    <div class="two-col">
+
+      <!-- API Key Config -->
+      <div class="card">
+        <div class="card-title">// API Key Configuration</div>
+        <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px;line-height:1.8">
+          Add free API keys to enable live threat intelligence lookups.
+          Keys are saved locally in a <code style="color:var(--accent)">.env</code> file — never sent anywhere except the respective APIs.
+        </p>
+
+        <!-- VirusTotal -->
+        <div style="margin-bottom:24px;padding:16px;background:var(--surface2);border:1px solid var(--border);border-radius:2px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <div style="font-family:var(--mono);font-size:12px;letter-spacing:1px;color:var(--accent)">VIRUSTOTAL</div>
+            <span id="vt-badge" class="badge badge-low">NOT SET</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">
+            Hash, URL & IP lookups — 94 antivirus engines<br>
+            Free tier: <span style="color:var(--accent3)">500 req/day, 4 req/min</span>
+          </div>
+          <div class="form-group" style="margin-bottom:8px">
+            <label>API Key</label>
+            <input type="password" id="vt-key-input" placeholder="Paste VirusTotal API key here...">
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <a href="https://www.virustotal.com/gui/join-us" target="_blank"
+               style="font-family:var(--mono);font-size:11px;color:var(--accent);text-decoration:none;letter-spacing:1px">
+              → GET FREE KEY ↗
+            </a>
+          </div>
+        </div>
+
+        <!-- AbuseIPDB -->
+        <div style="margin-bottom:24px;padding:16px;background:var(--surface2);border:1px solid var(--border);border-radius:2px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <div style="font-family:var(--mono);font-size:12px;letter-spacing:1px;color:var(--accent)">ABUSEIPDB</div>
+            <span id="abuse-badge" class="badge badge-low">NOT SET</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-dim);margin-bottom:10px">
+            IP reputation, abuse reports & geolocation<br>
+            Free tier: <span style="color:var(--accent3)">1000 req/day</span>
+          </div>
+          <div class="form-group" style="margin-bottom:8px">
+            <label>API Key</label>
+            <input type="password" id="abuse-key-input" placeholder="Paste AbuseIPDB API key here...">
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <a href="https://www.abuseipdb.com/register" target="_blank"
+               style="font-family:var(--mono);font-size:11px;color:var(--accent);text-decoration:none;letter-spacing:1px">
+              → GET FREE KEY ↗
+            </a>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-success" onclick="saveApiKeys()">💾 SAVE KEYS</button>
+          <button class="btn" onclick="checkApiStatus()">↺ REFRESH STATUS</button>
+        </div>
+        <div id="keys-save-msg" style="margin-top:12px;font-family:var(--mono);font-size:12px;display:none"></div>
+      </div>
+
+      <!-- Status + Instructions -->
+      <div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-title">// Live API Status</div>
+          <div id="api-status-panel">
+            <div style="font-family:var(--mono);font-size:12px;color:var(--text-dim)">Loading...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">// Setup Guide</div>
+          <div style="font-family:var(--mono);font-size:12px;line-height:2.2;color:var(--text-dim)">
+
+            <div style="color:var(--accent);margin-bottom:4px">Option 1 — Web Dashboard (above)</div>
+            <div>Paste keys → click Save Keys → done ✓</div>
+
+            <div style="color:var(--accent);margin:12px 0 4px">Option 2 — .env file</div>
+            <div style="background:var(--surface2);padding:12px;border:1px solid var(--border);border-radius:2px;margin-bottom:8px">
+              <div style="color:var(--text)">VT_API_KEY=<span style="color:var(--accent3)">your_key_here</span></div>
+              <div style="color:var(--text)">ABUSEIPDB_KEY=<span style="color:var(--accent3)">your_key_here</span></div>
+            </div>
+            <div>Save as <code style="color:var(--accent)">.env</code> in project root folder</div>
+
+            <div style="color:var(--accent);margin:12px 0 4px">Option 3 — CLI with keys</div>
+            <div style="background:var(--surface2);padding:12px;border:1px solid var(--border);border-radius:2px">
+              <div style="color:var(--text)">python soc_toolkit.py threat -i 45.33.32.156</div>
+            </div>
+
+            <div style="margin-top:16px;padding:10px;background:rgba(0,212,255,0.05);border:1px solid rgba(0,212,255,0.15);border-radius:2px">
+              <div style="color:var(--accent3)">✓ Without keys:</div>
+              <div>Log Analyzer, Email Analyzer, PCAP, IR Playbooks work fully</div>
+              <div style="color:var(--warn);margin-top:4px">⚠ Threat Intel uses demo data only</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div><!-- /container -->
+  // API Status check on load
+  async function checkApiStatus() {
+    try {
+      const res = await fetch(API + '/api/status');
+      const data = await res.json();
+      const vtBadge = document.getElementById('vt-status');
+      const abuseBadge = document.getElementById('abuse-status');
+      if (vtBadge) {
+        vtBadge.textContent = data.virustotal ? '🟢 LIVE' : '🟡 DEMO';
+        vtBadge.style.color = data.virustotal ? 'var(--accent3)' : 'var(--warn)';
+      }
+      if (abuseBadge) {
+        abuseBadge.textContent = data.abuseipdb ? '🟢 LIVE' : '🟡 DEMO';
+        abuseBadge.style.color = data.abuseipdb ? 'var(--accent3)' : 'var(--warn)';
+      }
+    } catch(e) { /* Flask not running */ }
+  }
+  checkApiStatus();
+
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toUTCString().slice(0, 25) + ' UTC';
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // Tab switching
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function showLoading(id, show) {
+    document.getElementById(id).style.display = show ? 'block' : 'none';
+  }
+
+  // API base URL
+  const API = '';
+
+  // LOG ANALYZER
+  async function analyzeLogs() {
+    showLoading('log-loading', true);
+    document.getElementById('log-results').innerHTML = '';
+
+    const payload = {
+      content: document.getElementById('log-content').value,
+      type: document.getElementById('log-type').value
+    };
+
+    try {
+      const res = await fetch(API + '/api/analyze/logs', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      showLoading('log-loading', false);
+      renderLogResults(data);
+      document.getElementById('threat-count').textContent = data.threat_count || 0;
+    } catch (e) {
+      showLoading('log-loading', false);
+      document.getElementById('log-results').innerHTML = `<div style="color:var(--accent2);font-family:var(--mono);font-size:12px">Error: ${e.message}<br><br>Make sure the Flask server is running:<br><span style="color:var(--accent)">python soc_toolkit.py web</span></div>`;
+    }
+  }
+
+  function renderLogResults(data) {
+    const container = document.getElementById('log-results');
+    let html = `
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
+        <div style="text-align:center;padding:12px;background:var(--surface2);border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:24px;color:var(--accent)">${data.total_lines || 0}</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">LINES</div>
+        </div>
+        <div style="text-align:center;padding:12px;background:var(--surface2);border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:24px;color:var(--accent2)">${data.threat_count || 0}</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">THREATS</div>
+        </div>
+        <div style="text-align:center;padding:12px;background:var(--surface2);border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:24px;color:var(--accent3)">${data.unique_ips || 0}</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">UNIQUE IPs</div>
+        </div>
+      </div>`;
+
+    if (data.findings && data.findings.length) {
+      html += `<div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:8px">// DETECTED THREATS</div>`;
+      html += `<div class="scrollable"><table class="data-table"><thead><tr>
+        <th>Severity</th><th>Threat Type</th><th>Source IP</th><th>Evidence</th>
+      </tr></thead><tbody>`;
+      
+      data.findings.forEach(f => {
+        const badgeClass = f.severity === 'CRITICAL' ? 'badge-critical' :
+                          f.severity === 'HIGH' ? 'badge-high' :
+                          f.severity === 'MEDIUM' ? 'badge-medium' : 'badge-low';
+        html += `<tr>
+          <td><span class="badge ${badgeClass}">${f.severity}</span></td>
+          <td>${f.threat.replace(/_/g,' ').toUpperCase()}</td>
+          <td style="color:var(--accent)">${f.ip}</td>
+          <td style="color:var(--text-dim);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.line.substring(0,80)}...</td>
+        </tr>`;
+      });
+      html += `</tbody></table></div>`;
+    } else {
+      html += `<div style="text-align:center;padding:30px;color:var(--accent3);font-family:var(--mono);font-size:12px;letter-spacing:2px">✓ NO THREATS DETECTED</div>`;
+    }
+
+    container.innerHTML = html;
+  }
+
+  // THREAT INTEL
+  function loadDemoThreat() {
+    document.getElementById('ti-ip').value = '45.33.32.156';
+    document.getElementById('ti-url').value = 'http://malware-download.xyz/payload.exe';
+    document.getElementById('ti-hash').value = '44d88612fea8a8f36de82e1278abb02f';
+  }
+
+  async function analyzeThreat() {
+    showLoading('threat-loading', true);
+    document.getElementById('threat-results').innerHTML = '';
+
+    const payload = {
+      ip: document.getElementById('ti-ip').value,
+      url: document.getElementById('ti-url').value,
+      hash: document.getElementById('ti-hash').value
+    };
+
+    try {
+      const res = await fetch(API + '/api/analyze/threat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      showLoading('threat-loading', false);
+      renderThreatResults(data);
+    } catch (e) {
+      showLoading('threat-loading', false);
+      document.getElementById('threat-results').innerHTML = `<div style="color:var(--accent2);font-family:var(--mono);font-size:12px">Error: ${e.message}</div>`;
+    }
+  }
+
+  function renderThreatResults(data) {
+    const container = document.getElementById('threat-results');
+    let html = '';
+
+    function riskBadge(risk) {
+      const cls = risk === 'CRITICAL' ? 'badge-critical' : risk === 'HIGH' ? 'badge-high' : risk === 'MEDIUM' ? 'badge-medium' : 'badge-low';
+      return `<span class="badge ${cls}">${risk}</span>`;
+    }
+
+    if (data.ip) {
+      const d = data.ip;
+      html += `<div style="margin-bottom:16px">
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:8px">// IP ANALYSIS: ${d.ip}</div>
+        <table class="data-table"><tbody>
+          <tr><td>Risk Level</td><td>${riskBadge(d.risk || 'LOW')}</td></tr>
+          <tr><td>Malicious</td><td style="color:${d.malicious ? 'var(--accent2)' : 'var(--accent3)'}">${d.malicious ? '⚠ YES' : '✓ CLEAN'}</td></tr>
+          ${d.country ? `<tr><td>Country</td><td>${d.country}</td></tr>` : ''}
+          ${d.isp ? `<tr><td>ISP</td><td>${d.isp}</td></tr>` : ''}
+          ${d.abuse_score !== undefined ? `<tr><td>Abuse Score</td><td style="color:var(--accent)">${d.abuse_score}/100</td></tr>` : ''}
+          ${d.reports ? `<tr><td>Reports</td><td>${d.reports}</td></tr>` : ''}
+          ${d.categories && d.categories.length ? `<tr><td>Attack Types</td><td>${d.categories.join(', ')}</td></tr>` : ''}
+        </tbody></table>
+      </div>`;
+    }
+
+    if (data.url) {
+      const d = data.url;
+      html += `<div style="margin-bottom:16px">
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:8px">// URL ANALYSIS</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-bottom:8px;word-break:break-all">${d.url}</div>
+        <div style="margin-bottom:8px">Risk Score: ${riskBadge(d.risk)} ${d.risk_score}/100</div>
+        <div class="risk-bar-wrap"><div class="risk-bar" style="width:${d.risk_score}%;background:${d.risk_score > 75 ? 'var(--accent2)' : d.risk_score > 50 ? 'var(--warn)' : 'var(--accent3)'}"></div></div>
+        ${d.indicators && d.indicators.length ? `<div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:8px">Indicators: ${d.indicators.join(' | ')}</div>` : ''}
+      </div>`;
+    }
+
+    if (data.hash) {
+      const d = data.hash;
+      html += `<div>
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:8px">// HASH ANALYSIS</div>
+        <table class="data-table"><tbody>
+          <tr><td>Hash Type</td><td>${d.hash_type || 'MD5'}</td></tr>
+          <tr><td>Malicious</td><td style="color:${d.malicious ? 'var(--accent2)' : 'var(--accent3)'}">${d.malicious ? '⚠ MALWARE DETECTED' : '✓ CLEAN'}</td></tr>
+          <tr><td>Detections</td><td style="color:var(--accent)">${d.detections}/${d.total}</td></tr>
+          ${d.family && d.family !== 'N/A' ? `<tr><td>Malware Family</td><td style="color:var(--accent2)">${d.family}</td></tr>` : ''}
+        </tbody></table>
+      </div>`;
+    }
+
+    container.innerHTML = html || '<div style="color:var(--text-dim);font-family:var(--mono)">No results</div>';
+  }
+
+  // EMAIL ANALYZER
+  async function analyzeEmail() {
+    showLoading('email-loading', true);
+    document.getElementById('email-results').innerHTML = '';
+
+    const payload = {
+      headers: document.getElementById('email-headers').value,
+      body: document.getElementById('email-body').value
+    };
+
+    try {
+      const res = await fetch(API + '/api/analyze/email', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      showLoading('email-loading', false);
+      renderEmailResults(data);
+    } catch (e) {
+      showLoading('email-loading', false);
+      document.getElementById('email-results').innerHTML = `<div style="color:var(--accent2);font-family:var(--mono);font-size:12px">Error: ${e.message}</div>`;
+    }
+  }
+
+  function renderEmailResults(data) {
+    const container = document.getElementById('email-results');
+    const score = data.risk_score || 0;
+    const risk = score >= 75 ? 'CRITICAL' : score >= 50 ? 'HIGH' : score >= 25 ? 'MEDIUM' : 'LOW';
+    const riskColor = score >= 75 ? 'var(--accent2)' : score >= 50 ? 'var(--warn)' : score >= 25 ? '#ffdc00' : 'var(--accent3)';
+
+    let html = `
+      <div style="margin-bottom:16px">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-bottom:4px">PHISHING RISK SCORE</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:bold;color:${riskColor}">${score}<span style="font-size:14px">/100</span> <span class="badge ${risk === 'CRITICAL' ? 'badge-critical' : risk === 'HIGH' ? 'badge-high' : risk === 'MEDIUM' ? 'badge-medium' : 'badge-low'}">${risk}</span></div>
+        <div class="risk-bar-wrap"><div class="risk-bar" style="width:${score}%;background:${riskColor}"></div></div>
+      </div>`;
+
+    if (data.findings && data.findings.length) {
+      html += `<div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:8px">// PHISHING INDICATORS</div>`;
+      html += `<div class="scrollable"><table class="data-table"><thead><tr><th>Severity</th><th>Indicator</th><th>Details</th></tr></thead><tbody>`;
+      data.findings.filter(f => f.severity !== 'INFO').forEach(f => {
+        const cls = f.severity === 'CRITICAL' ? 'badge-critical' : f.severity === 'HIGH' ? 'badge-high' : 'badge-medium';
+        html += `<tr>
+          <td><span class="badge ${cls}">${f.severity}</span></td>
+          <td>${f.title}</td>
+          <td style="color:var(--text-dim)">${f.detail}</td>
+        </tr>`;
+      });
+      html += `</tbody></table></div>`;
+    } else {
+      html += `<div style="text-align:center;padding:20px;color:var(--accent3);font-family:var(--mono);font-size:12px">✓ NO PHISHING INDICATORS DETECTED</div>`;
+    }
+
+    container.innerHTML = html;
+  }
+
+  // PCAP ANALYZER
+  function loadDemoPcap() {
+    analyzePcap(true);
+  }
+
+  async function analyzePcap(demo = false) {
+    showLoading('pcap-loading', true);
+    document.getElementById('pcap-results').innerHTML = '';
+    document.getElementById('pcap-alerts-section').style.display = 'none';
+
+    try {
+      let res;
+      if (demo) {
+        // Demo mode — POST empty to get demo data
+        res = await fetch(API + '/api/analyze/pcap', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({})
+        });
+      } else {
+        const fileInput = document.getElementById('pcap-file');
+        if (!fileInput.files[0]) {
+          alert('Please select a .pcap file first');
+          showLoading('pcap-loading', false);
+          return;
+        }
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        res = await fetch(API + '/api/analyze/pcap', {
+          method: 'POST',
+          body: formData
+        });
+      }
+
+      const data = await res.json();
+      showLoading('pcap-loading', false);
+
+      if (data.error) {
+        document.getElementById('pcap-results').innerHTML =
+          `<div style="color:var(--accent2);font-family:var(--mono);font-size:12px">Error: ${data.error}</div>`;
+        return;
+      }
+
+      renderPcapResults(data);
+    } catch (e) {
+      showLoading('pcap-loading', false);
+      document.getElementById('pcap-results').innerHTML =
+        `<div style="color:var(--accent2);font-family:var(--mono);font-size:12px">
+          Error: ${e.message}<br><br>
+          <span style="color:var(--accent)">Make sure Flask server is running:</span><br>
+          python soc_toolkit.py web
+        </div>`;
+    }
+  }
+
+  function renderPcapResults(data) {
+    const container = document.getElementById('pcap-results');
+    const alertCount = data.alert_count || 0;
+    const alertColor = alertCount > 0 ? 'var(--accent2)' : 'var(--accent3)';
+
+    // Summary cards
+    let html = `
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px">
+        <div style="text-align:center;padding:14px;background:var(--surface2);border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:26px;color:var(--accent)">${(data.total_packets||0).toLocaleString()}</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">PACKETS</div>
+        </div>
+        <div style="text-align:center;padding:14px;background:var(--surface2);border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:26px;color:${alertColor}">${alertCount}</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">ALERTS</div>
+        </div>
+        <div style="text-align:center;padding:14px;background:var(--surface2);border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:26px;color:var(--accent3)">${data.unique_ips||0}</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">UNIQUE IPs</div>
+        </div>
+        <div style="text-align:center;padding:14px;background:var(--surface2);border:1px solid var(--border)">
+          <div style="font-family:var(--mono);font-size:26px;color:var(--warn)">${((data.total_bytes||0)/1024).toFixed(1)}</div>
+          <div style="font-size:10px;letter-spacing:2px;color:var(--text-dim)">KB DATA</div>
+        </div>
+      </div>`;
+
+    // Protocol breakdown
+    if (data.protocols && Object.keys(data.protocols).length) {
+      const total = Object.values(data.protocols).reduce((a,b)=>a+b,0) || 1;
+      html += `<div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:8px">// PROTOCOLS</div>`;
+      for (const [proto, count] of Object.entries(data.protocols)) {
+        const pct = (count/total*100).toFixed(1);
+        html += `
+          <div style="margin-bottom:6px">
+            <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;margin-bottom:3px">
+              <span>${proto}</span><span style="color:var(--accent)">${count} (${pct}%)</span>
+            </div>
+            <div class="risk-bar-wrap" style="height:5px">
+              <div class="risk-bar" style="width:${pct}%;background:var(--accent)"></div>
+            </div>
+          </div>`;
+      }
+    }
+
+    // Top ports
+    if (data.top_ports && Object.keys(data.top_ports).length) {
+      html += `<div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin:12px 0 8px">// TOP PORTS</div>`;
+      html += `<table class="data-table"><thead><tr><th>Port</th><th>Service</th><th>Packets</th><th>Risk</th></tr></thead><tbody>`;
+      for (const [port, info] of Object.entries(data.top_ports)) {
+        const risk = info.suspicious
+          ? '<span class="badge badge-critical">SUSPICIOUS</span>'
+          : '<span class="badge badge-low">OK</span>';
+        html += `<tr><td style="color:var(--accent)">${port}</td><td>${info.service}</td><td>${info.count}</td><td>${risk}</td></tr>`;
+      }
+      html += `</tbody></table>`;
+    }
+
+    container.innerHTML = html;
+
+    // Alerts section
+    if (data.alerts && data.alerts.length) {
+      const alertSection = document.getElementById('pcap-alerts-section');
+      const alertContainer = document.getElementById('pcap-alerts');
+      alertSection.style.display = 'block';
+
+      let aHtml = `<table class="data-table"><thead><tr>
+        <th>Severity</th><th>Category</th><th>Source IP</th><th>Details</th>
+      </tr></thead><tbody>`;
+
+      const sorted = [...data.alerts].sort((a,b) => {
+        const order = ['CRITICAL','HIGH','MEDIUM','LOW'];
+        return order.indexOf(a.severity) - order.indexOf(b.severity);
+      });
+
+      for (const alert of sorted) {
+        const cls = alert.severity === 'CRITICAL' ? 'badge-critical' :
+                    alert.severity === 'HIGH' ? 'badge-high' : 'badge-medium';
+        aHtml += `<tr>
+          <td><span class="badge ${cls}">${alert.severity}</span></td>
+          <td>${alert.category}</td>
+          <td style="color:var(--accent);font-family:var(--mono)">${alert.src}</td>
+          <td style="color:var(--text-dim)">${alert.detail}</td>
+        </tr>`;
+      }
+      aHtml += `</tbody></table>`;
+      alertContainer.innerHTML = aHtml;
+
+      // Update global threat count
+      document.getElementById('threat-count').textContent =
+        parseInt(document.getElementById('threat-count').textContent||0) + data.alerts.length;
+    }
+  }
+
+
+  async function loadPlaybook(type) {
+    showLoading('incident-loading', true);
+    document.getElementById('incident-results').innerHTML = '';
+
+    try {
+      const res = await fetch(API + `/api/incident/playbook/${type}`);
+      const data = await res.json();
+      showLoading('incident-loading', false);
+      renderPlaybook(type, data);
+    } catch (e) {
+      showLoading('incident-loading', false);
+      document.getElementById('incident-results').innerHTML = `<div style="color:var(--accent2);font-family:var(--mono);font-size:12px">Error: ${e.message}</div>`;
+    }
+  }
+
+  function renderPlaybook(type, pb) {
+    const container = document.getElementById('incident-results');
+    const sevColor = pb.severity === 'CRITICAL' ? 'var(--accent2)' : pb.severity === 'HIGH' ? 'var(--warn)' : 'var(--accent)';
+
+    const phaseIcons = {
+      identification: '🔍', containment: '🔒',
+      eradication: '🧹', recovery: '♻️', lessons_learned: '📚'
+    };
+
+    let phasesHtml = '';
+    for (const [phase, steps] of Object.entries(pb.phases || {})) {
+      phasesHtml += `<div class="phase">
+        <div class="phase-title">${phaseIcons[phase] || '▸'} ${phase.replace(/_/g,' ').toUpperCase()}</div>
+        <ul class="phase-steps">
+          ${steps.map(s => `<li>${s}</li>`).join('')}
+        </ul>
+      </div>`;
+    }
+
+    let iocHtml = '';
+    if (pb.ioc_checklist) {
+      iocHtml = pb.ioc_checklist.map((ioc, i) => 
+        `<label class="checkbox-item"><input type="checkbox" onchange="this.parentElement.style.opacity=this.checked?'0.5':'1'"> ${ioc}</label>`
+      ).join('');
+    }
+
+    const incidentId = `INC-${new Date().toISOString().replace(/[-:T]/g,'').slice(0,14)}`;
+
+    container.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <div>
+          <div style="font-family:var(--mono);font-size:18px;font-weight:bold;color:${sevColor}">${pb.name}</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);margin-top:4px">ID: ${incidentId} | Severity: <span style="color:${sevColor}">${pb.severity}</span></div>
+        </div>
+      </div>
+      <div class="two-col">
+        <div>
+          <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:12px">// RESPONSE PHASES</div>
+          <div class="scrollable">${phasesHtml}</div>
+        </div>
+        <div>
+          <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:12px">// IOC COLLECTION CHECKLIST</div>
+          <div class="card" style="padding:16px">${iocHtml}</div>
+          <div style="margin-top:12px">
+            <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--accent);margin-bottom:8px">// INCIDENT NOTES</div>
+            <textarea placeholder="Add your notes here..." style="min-height:120px"></textarea>
+          </div>
+        </div>
+      </div>`;
+  }
+  // ── SETTINGS / API KEYS ──────────────────────────────────
+
+  async function checkApiStatus() {
+    try {
+      const res = await fetch(API + '/api/keys/status');
+      const data = await res.json();
+      renderApiStatus(data);
+    } catch (e) {
+      const panel = document.getElementById('api-status-panel');
+      if (panel) panel.innerHTML = `<div style="color:var(--accent2);font-family:var(--mono);font-size:12px">Server offline</div>`;
+    }
+  }
+
+  function renderApiStatus(data) {
+    const vtOk = data.virustotal;
+    const abOk = data.abuseipdb;
+    const vtBadge = document.getElementById('vt-badge');
+    const abBadge = document.getElementById('abuse-badge');
+    if (vtBadge) { vtBadge.className = 'badge ' + (vtOk ? 'badge-low' : 'badge-critical'); vtBadge.textContent = vtOk ? '✓ ACTIVE' : 'NOT SET'; }
+    if (abBadge) { abBadge.className = 'badge ' + (abOk ? 'badge-low' : 'badge-critical'); abBadge.textContent = abOk ? '✓ ACTIVE' : 'NOT SET'; }
+    const panel = document.getElementById('api-status-panel');
+    if (!panel) return;
+    panel.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:2px">
+          <div><div style="font-family:var(--mono);font-size:12px;font-weight:bold">VirusTotal</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:2px">Hash / URL / IP — 94 AV engines | 500 req/day free</div></div>
+          <span style="font-family:var(--mono);font-size:13px;font-weight:bold;color:${vtOk ? 'var(--accent3)' : 'var(--accent2)'}">${vtOk ? '✓ LIVE' : '✗ DEMO'}</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:12px;background:var(--surface2);border:1px solid var(--border);border-radius:2px">
+          <div><div style="font-family:var(--mono);font-size:12px;font-weight:bold">AbuseIPDB</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:2px">IP reputation & abuse reports | 1000 req/day free</div></div>
+          <span style="font-family:var(--mono);font-size:13px;font-weight:bold;color:${abOk ? 'var(--accent3)' : 'var(--accent2)'}">${abOk ? '✓ LIVE' : '✗ DEMO'}</span>
+        </div>
+        <div style="padding:10px;background:rgba(255,170,0,0.06);border:1px solid rgba(255,170,0,0.25);border-radius:2px;font-family:var(--mono);font-size:11px">
+          ${(vtOk && abOk) ? '<span style="color:var(--accent3)">✓ All APIs active</span>' : '<span style="color:var(--warn)">⚠ Add keys above for live data</span>'}
+        </div>
+      </div>`;
+  }
+
+  async function saveApiKeys() {
+    const vtKey = document.getElementById('vt-key-input').value.trim();
+    const abuseKey = document.getElementById('abuse-key-input').value.trim();
+    const msg = document.getElementById('keys-save-msg');
+    if (!vtKey && !abuseKey) {
+      msg.style.display = 'block'; msg.style.color = 'var(--warn)';
+      msg.textContent = '⚠ Enter at least one API key.'; return;
+    }
+    try {
+      const res = await fetch(API + '/api/keys/save', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vt_key: vtKey, abuse_key: abuseKey })
+      });
+      const data = await res.json();
+      msg.style.display = 'block'; msg.style.color = 'var(--accent3)';
+      msg.textContent = '✓ Keys saved to .env file successfully!';
+      document.getElementById('vt-key-input').value = '';
+      document.getElementById('abuse-key-input').value = '';
+      renderApiStatus({ virustotal: data.virustotal, abuseipdb: data.abuseipdb });
+    } catch (e) {
+      msg.style.display = 'block'; msg.style.color = 'var(--accent2)';
+      msg.textContent = `✗ Error: ${e.message}`;
+    }
+  }
+
+  window.addEventListener('load', () => { checkApiStatus(); });
+
+</script>
+</body>
+</html>
