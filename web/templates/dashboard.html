@@ -1281,6 +1281,23 @@
       msg.textContent = `✗ Error: ${e.message}`;
     }
   }
+  // Tab switching function
+  function switchTab(name, btn) {
+      // Hide all panels
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      // Remove active class from all buttons
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      
+      // Show selected panel
+      const target = document.getElementById('tab-' + name);
+      if (target) {
+          target.classList.add('active');
+      }
+      // Highlight selected button
+      if (btn) {
+          btn.classList.add('active');
+      }
+  }
 
   window.addEventListener('load', () => { checkApiStatus(); });
 
